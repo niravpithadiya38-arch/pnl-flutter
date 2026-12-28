@@ -14,11 +14,11 @@ jobs:
           channel: stable
       - run: |
           flutter create --org com.niravpithadiya --project-name pnltracker app
-          cp main.dart firebase_options.dart app/lib/
+          cp main.dart home.dart firebase_options.dart app/lib/
           rm -rf app/test
           cd app
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
-          flutter pub add firebase_core firebase_auth
+          flutter pub add firebase_core firebase_auth cloud_firestore
           flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
