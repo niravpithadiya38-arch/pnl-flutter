@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'firebase_options.dart';
+import 'home.dart';
 
 const green = Color(0xFF4ADE80);
 
@@ -200,27 +201,6 @@ class _AuthScreenState extends State<AuthScreen> {
           ),
         ]),
       ),
-      ),
-    );
-  }
-}
-
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) confirmExit(context);
-      },
-      child: Scaffold(
-      appBar: AppBar(title: const Text('PnL Tracker'), actions: [
-        IconButton(icon: const Icon(Icons.logout), onPressed: () => FirebaseAuth.instance.signOut()),
-      ]),
-      body: Center(child: Text('Welcome, ${user?.displayName ?? user?.email ?? ''}')),
       ),
     );
   }
