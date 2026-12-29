@@ -14,14 +14,54 @@ jobs:
           channel: stable
       - run: |
           flutter create --org com.niravpithadiya --project-name pnltracker app
-          cp main.dart home.dart firebase_options.dart app/lib/
+          cp icon.png app/
           rm -rf app/test
           cd app
+          cat > lib/main.dart << 'EOF'
+          import 'package:flutter/material.dart';
+                    import 'package:flutter/services.dart';
+          import 'package:webview_flutter/webview_flutter.dart';
+
+          void main() => runApp(const MaterialApp(
+              debugShowCheckedModeBanner: false, home: Web()));
+
+          class Web extends StatefulWidget {
+            const Web({super.key});
+            @override
+            State<Web> createState() => _WebState();
+          }
+
+          class _WebState extends State<Web> {
+            final c = WebViewController()
+              ..setJavaScriptMode(JavaScriptMode.unrestricted)
+              ..loadRequest(Uri.parse(
+                  'https://niravpithadiya38-arch.github.io/Pnl-Tracker.com/'));
+
+            @override
+            Widget build(BuildContext context) => PopScope(
+                  canPop: false,
+                  onPopInvokedWithResult: (didPop, result) async {
+                    if (didPop) return;
+                    if (await c.canGoBack()) {
+                      c.goBack();
+                    } else {
+                      Navigator.of(context).maybePop();
+                      WidgetsBinding.instance.handlePopRoute();
+                    }
+                  },
+                  child: Scaffold(
+                      backgroundColor: Colors.black,
+                      body: SafeArea(child: WebViewWidget(controller: c))),
+                );
+          }
+          EOF
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
-          flutter pub add firebase_core firebase_auth cloud_firestore
-          echo 'allprojects { tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false } }' >> android/build.gradle.kts
-          flutter build apk --release
+          sed -i 's|android:label="pnltracker"|android:label="PnL Tracker"|' android/app/src/main/AndroidManifest.xml
+          flutter pub add webview_flutter dev:flutter_launcher_icons
+          printf 'flutter_launcher_icons:\n  android: true\n  image_path: icon.png\n  min_sdk_android: 21\n' > flutter_launcher_icons.yaml
+          dart run flutter_launcher_icons
+          flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
           name: pnltracker-apk
-          path: app/build/app/outputs/flutter-apk/app-release.apk
+          path: app/build/app/outputs/flutter-apk/app-debug.apk
