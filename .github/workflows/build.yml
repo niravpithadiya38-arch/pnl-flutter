@@ -45,8 +45,7 @@ jobs:
                     if (await c.canGoBack()) {
                       c.goBack();
                     } else {
-                      Navigator.of(context).maybePop();
-                      WidgetsBinding.instance.handlePopRoute();
+                          SystemNavigator.pop();
                     }
                   },
                   child: Scaffold(
