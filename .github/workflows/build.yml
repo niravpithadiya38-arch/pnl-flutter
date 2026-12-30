@@ -17,13 +17,20 @@ jobs:
           cp icon.png app/
           rm -rf app/test
           cd app
+
           cat > lib/main.dart << 'EOF'
+          import 'dart:math';
           import 'package:flutter/material.dart';
-                    import 'package:flutter/services.dart';
+          import 'package:flutter/services.dart';
           import 'package:webview_flutter/webview_flutter.dart';
 
-          void main() => runApp(const MaterialApp(
-              debugShowCheckedModeBanner: false, home: Web()));
+          const bar = Color(0xFF1C2026);
+          const page = Color(0xFF111419);
+
+          void main() => runApp(MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: ThemeData.dark(),
+              home: const Web()));
 
           class Web extends StatefulWidget {
             const Web({super.key});
@@ -31,36 +38,172 @@ jobs:
             State<Web> createState() => _WebState();
           }
 
-          class _WebState extends State<Web> {
-            final c = WebViewController()
-              ..setJavaScriptMode(JavaScriptMode.unrestricted)
-              ..loadRequest(Uri.parse(
-                  'https://niravpithadiya38-arch.github.io/Pnl-Tracker.com/'));
+          class _WebState extends State<Web> with SingleTickerProviderStateMixin {
+            late final WebViewController c;
+            late final AnimationController a;
+            bool loading = true;
 
             @override
-            Widget build(BuildContext context) => PopScope(
-                  canPop: false,
-                  onPopInvokedWithResult: (didPop, result) async {
-                    if (didPop) return;
-                    if (await c.canGoBack()) {
-                      c.goBack();
-                    } else {
-                          SystemNavigator.pop();
-                    }
-                  },
-                  child: Scaffold(
-                      backgroundColor: Colors.black,
-                      body: SafeArea(child: WebViewWidget(controller: c))),
+            void initState() {
+              super.initState();
+              a = AnimationController(
+                  vsync: this, duration: const Duration(milliseconds: 1600))
+                ..repeat();
+              c = WebViewController()
+                ..setJavaScriptMode(JavaScriptMode.unrestricted)
+                ..setBackgroundColor(page)
+                ..setNavigationDelegate(NavigationDelegate(onPageFinished: (_) async {
+                  await Future.delayed(const Duration(milliseconds: 700));
+                  if (mounted && loading) {
+                    setState(() => loading = false);
+                    a.stop();
+                  }
+                }))
+                ..loadRequest(Uri.parse(
+                    'https://niravpithadiya38-arch.github.io/Pnl-Tracker.com/'));
+            }
+
+            @override
+            void dispose() {
+              a.dispose();
+              super.dispose();
+            }
+
+            Future<void> back() async {
+              // Home sivay na page par: sidha Home par
+              final r = await c.runJavaScriptReturningResult('''
+                (function(){
+                  if (document.body.innerText.includes('F&O Trade Report')) return 'home';
+                  var e = Array.from(document.querySelectorAll('body *')).filter(function(x){
+                    return x.textContent.trim() === 'Home' && x.getClientRects().length > 0;
+                  });
+                  if (!e.length) return 'home';
+                  e[e.length - 1].click();
+                  return 'moved';
+                })()
+              ''');
+              if (!r.toString().contains('home') || !mounted) return;
+              final exit = await showDialog<bool>(
+                context: context,
+                builder: (d) => AlertDialog(
+                  backgroundColor: bar,
+                  title: const Text('Are you sure you want to leave?'),
+                  actions: [
+                    FilledButton(
+                        style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFEF4444),
+                            foregroundColor: Colors.white),
+                        onPressed: () => Navigator.pop(d, true),
+                        child: const Text("Yes, I'm sure")),
+                    TextButton(
+                        onPressed: () => Navigator.pop(d, false),
+                        child: const Text('No, I continue')),
+                  ],
+                ),
+              );
+              if (exit == true) SystemNavigator.pop();
+            }
+
+            Widget splash() => Container(
+                  color: page,
+                  width: double.infinity,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      ClipRRect(
+                          borderRadius: BorderRadius.circular(28),
+                          child: Image.asset('icon.png', width: 120, height: 120)),
+                      const SizedBox(height: 24),
+                      const Text('PnL Tracker',
+                          style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
+                      const Text('Track your Trades',
+                          style: TextStyle(fontSize: 15, color: Color(0xFF9CA3AF))),
+                      const SizedBox(height: 90),
+                      SizedBox(
+                        height: 50,
+                        child: AnimatedBuilder(
+                          animation: a,
+                          builder: (_, __) => Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: List.generate(3, (i) {
+                              final h = max(0.0, sin(2 * pi * (a.value - i * 0.17)));
+                              return SizedBox(
+                                width: 30,
+                                child: Center(
+                                  heightFactor: 1,
+                                  child: Transform.translate(
+                                    offset: Offset(0, -28 * h),
+                                    child: Container(
+                                      width: 16 - 3 * h,
+                                      height: 16 + 3 * h,
+                                      decoration: const BoxDecoration(
+                                          color: Colors.white, shape: BoxShape.circle),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+
+            @override
+            Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: SystemUiOverlayStyle.light.copyWith(statusBarColor: bar),
+                  child: PopScope(
+                    canPop: false,
+                    onPopInvokedWithResult: (didPop, result) {
+                      if (!didPop) back();
+                    },
+                    child: Scaffold(
+                      backgroundColor: bar,
+                      // SafeArea nathi: website pote upar-niche ni jagya sambhale che
+                      body: Stack(children: [
+                        WebViewWidget(controller: c),
+                        if (loading) Positioned.fill(child: splash()),
+                      ]),
+                    ),
+                  ),
                 );
           }
           EOF
+
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
           sed -i 's|android:label="pnltracker"|android:label="PnL Tracker"|' android/app/src/main/AndroidManifest.xml
+
+          # app khulta white screen na aave
+          for f in android/app/src/main/res/drawable*/launch_background.xml; do
+          cat > "$f" << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item><shape><solid android:color="#111419"/></shape></item>
+          </layer-list>
+          EOF
+          done
+          for d in values-v31 values-night-v31; do
+          mkdir -p android/app/src/main/res/$d
+          cat > android/app/src/main/res/$d/styles.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+                  <item name="android:windowSplashScreenBackground">#111419</item>
+              </style>
+          </resources>
+          EOF
+          done
+
+          sed -i 's/^  uses-material-design: true/  uses-material-design: true\n  assets:\n    - icon.png/' pubspec.yaml
           flutter pub add webview_flutter dev:flutter_launcher_icons
           printf 'flutter_launcher_icons:\n  android: true\n  image_path: icon.png\n  min_sdk_android: 21\n' > flutter_launcher_icons.yaml
           dart run flutter_launcher_icons
-          flutter build apk --debug
+          flutter build apk --debug --build-name=1.6 --build-number=16
+          cp build/app/outputs/flutter-apk/app-debug.apk ../PnL-Tracker-v1.6.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: pnltracker-apk
-          path: app/build/app/outputs/flutter-apk/app-debug.apk
+          name: PnL-Tracker-v1.6
+          path: PnL-Tracker-v1.6.apk
